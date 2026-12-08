@@ -13,7 +13,7 @@ import { Calendar } from '@/features/appointments/components/Calendar';
 import { CancelDialog } from '@/features/appointments/components/CancelDialog';
 import { FilterSheet } from '@/features/appointments/components/FilterSheet';
 import { BellButton, NotifyPanel } from '@/features/appointments/components/NotifyPanel';
-import { ErrorState, SkeletonRows } from '@/features/appointments/components/States';
+import { ErrorState, SkeletonText } from '@/features/appointments/components/States';
 import { StatusMenu } from '@/features/appointments/components/StatusMenu';
 import { pickDefaultDate } from '@/features/appointments/domain/default-date';
 import {
@@ -32,12 +32,25 @@ import { useStatusActions } from '@/features/appointments/hooks/useStatusActions
 import { CustomersPage } from '@/features/dashboard/components/CustomersPage';
 import { DoctorsPage } from '@/features/dashboard/components/DoctorsPage';
 import { OverviewPage } from '@/features/dashboard/components/OverviewPage';
+import {
+  CustomersSkeleton,
+  DoctorsSkeleton,
+  OverviewSkeleton,
+  TreatmentsSkeleton,
+} from '@/features/dashboard/components/PageSkeletons';
 import { SettingsPage } from '@/features/dashboard/components/SettingsPage';
 import { TreatmentsPage } from '@/features/dashboard/components/TreatmentsPage';
 import type { FormPreset, GoOptions, PageProps } from '@/features/dashboard/types';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
 import { useStoredFlag } from '@/hooks/useStoredFlag';
+
+const PAGE_SKELETONS = {
+  overview: OverviewSkeleton,
+  customers: CustomersSkeleton,
+  doctors: DoctorsSkeleton,
+  treatments: TreatmentsSkeleton,
+} as const;
 
 const DATA_PAGES = {
   overview: OverviewPage,
@@ -72,6 +85,8 @@ export function ClinicApp() {
     setDate(pickDefaultDate(data.appointments, today, fromUrl));
   }
   const date = pickedDate ?? today;
+  // ยังไม่รู้วันเริ่มต้นจนกว่าข้อมูลจะมา: แสดง skeleton แทนวันที่ เพื่อไม่ให้เห็นวันนี้แล้วกระโดดไปวันอื่น
+  const dateKnown = pickedDate !== null || state.kind !== 'loading';
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
 
@@ -168,22 +183,27 @@ export function ClinicApp() {
     }
   }
 
-  const header = (eyebrow: string, title: string, sub?: string) => (
+  const header = (eyebrow: string, title: string, sub?: string, subNeedsData = false) => (
     <PageHeader
       eyebrow={eyebrow}
-      dateLabel={formatDateDots(date)}
+      dateLabel={dateKnown ? formatDateDots(date) : <SkeletonText width={64} height={10} />}
       title={title}
-      sub={sub}
+      sub={subNeedsData && !dateKnown ? <SkeletonText width={150} height={14} /> : sub}
       addDisabled={!ready}
+      loading={state.kind === 'loading'}
       onAdd={() => openForm()}
       onOpenNav={() => setNavOpen(true)}
       bell={
-        <BellButton
-          pendingCount={pending.length}
-          showBadge={ready && pending.length > 0}
-          expanded={Boolean(notify)}
-          onOpen={(el) => setNotify(el.getBoundingClientRect())}
-        />
+        state.kind === 'loading' ? (
+          <span className="skel skel-round" style={{ width: 44, height: 44 }} aria-hidden="true" />
+        ) : (
+          <BellButton
+            pendingCount={pending.length}
+            showBadge={ready && pending.length > 0}
+            expanded={Boolean(notify)}
+            onOpen={(el) => setNotify(el.getBoundingClientRect())}
+          />
+        )
       }
     />
   );
@@ -218,14 +238,8 @@ export function ClinicApp() {
         <SettingsPage collapsed={collapsed} setCollapsed={setCollapsed} onReset={handleReset} />
       );
     } else if (state.kind === 'loading') {
-      body = (
-        <section className="panel" aria-busy="true">
-          <span className="progress" aria-hidden="true" />
-          <div className="table">
-            <SkeletonRows count={4} />
-          </div>
-        </section>
-      );
+      const Skeleton = PAGE_SKELETONS[current];
+      body = <Skeleton />;
     } else if (state.kind === 'error') {
       body = (
         <section className="panel">
@@ -241,7 +255,12 @@ export function ClinicApp() {
     }
     return (
       <>
-        {header(nav.eyebrow, current === 'overview' ? 'ภาพรวมคลินิก' : nav.label, subs[current])}
+        {header(
+          nav.eyebrow,
+          current === 'overview' ? 'ภาพรวมคลินิก' : nav.label,
+          subs[current],
+          current === 'overview' || current === 'doctors' || current === 'treatments',
+        )}
         {body}
       </>
     );
@@ -261,6 +280,8 @@ export function ClinicApp() {
       <Sidebar
         tab={tab}
         count={ready ? dayTotal : null}
+        countLoading={state.kind === 'loading'}
+        loading={state.kind === 'loading'}
         collapsed={collapsed}
         onToggle={() => setCollapsed(!collapsed)}
         onClose={() => setNavOpen(false)}
@@ -278,7 +299,8 @@ export function ClinicApp() {
           {tab === 'appointments' ? (
             <AppointmentsView
               clinic={clinic}
-              header={header('FRONT DESK', 'ตารางนัดหมาย', formatDateLong(date))}
+              header={header('FRONT DESK', 'ตารางนัดหมาย', formatDateLong(date), true)}
+              dateKnown={dateKnown}
               mobile={mobile}
               today={today}
               now={now}
@@ -302,10 +324,14 @@ export function ClinicApp() {
         </div>
       </main>
 
-      <button type="button" className="fab m-only" onClick={() => openForm()} disabled={!ready}>
-        <Icon name="plus" size={18} />
-        เพิ่มนัด
-      </button>
+      {state.kind === 'loading' ? (
+        <span className="skel skel-pill fab-skel" aria-hidden="true" />
+      ) : (
+        <button type="button" className="fab m-only" onClick={() => openForm()} disabled={!ready}>
+          <Icon name="plus" size={18} />
+          เพิ่มนัด
+        </button>
+      )}
 
       {/* ================= OVERLAYS ================= */}
       {calendarAnchor && (!mobile || tab !== 'appointments') && (

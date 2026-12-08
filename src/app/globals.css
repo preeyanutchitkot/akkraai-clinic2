@@ -439,11 +439,12 @@ button.summary-card:hover {
   gap: 8px;
   white-space: nowrap;
 }
-.summary-no {
-  font-family: var(--font-num);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.48px;
+.summary-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   color: var(--subtle);
 }
 .summary-label {
@@ -451,7 +452,7 @@ button.summary-card:hover {
   line-height: 18px;
   color: var(--muted);
 }
-.is-dark .summary-no {
+.is-dark .summary-ic {
   color: var(--accent);
 }
 .is-dark .summary-label,
@@ -483,16 +484,96 @@ button.summary-card:hover {
   border-radius: 2px;
 }
 .skel {
-  background: var(--chip);
+  /* shimmer: ใช้ background-attachment: fixed ทุกแท่งจึงวิ่งแสงพร้อมกันเป็นแนวเดียวทั้งหน้า ไม่กระพริบแยกกัน */
+  --skel-base: var(--chip);
+  --skel-shine: #fafafa;
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
   border-radius: 6px;
+  background-color: var(--skel-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--skel-shine) 50%,
+    transparent 70%
+  );
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation: skel-shimmer 1.6s ease-in-out infinite;
 }
 .is-dark .skel {
-  background: #2a2f33;
+  --skel-base: #2a2f33;
+  --skel-shine: #3a4045;
 }
-.summary-skel {
-  width: 64px;
-  height: 44px;
-  border-radius: 10px;
+.skel-text {
+  border-radius: 5px;
+}
+.skel-pill {
+  border-radius: 999px;
+}
+.skel-round {
+  border-radius: 50%;
+}
+.skel-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+.skel-line {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.week-day-skel .cal-dot {
+  visibility: hidden;
+}
+/* ชิปที่เลือกอยู่เป็นพื้นดำ ใช้ skeleton โทนเข้มให้กลืนกัน */
+.is-active .skel {
+  --skel-base: #2a2f33;
+  --skel-shine: #3a4045;
+}
+.seg.is-active .skel {
+  --skel-base: var(--chip);
+  --skel-shine: #fafafa;
+}
+.wc-bar-skel {
+  width: 100%;
+  border-radius: 999px;
+}
+/* skeleton บนพื้นเทาอ่อน (ช่องสถิติ/รางกราฟ) ใช้สีเข้มขึ้นเล็กน้อยให้มองเห็น */
+.treat-stats .skel,
+.wc-bar-wrap .skel {
+  --skel-base: #e4e6e6;
+}
+@keyframes skel-shimmer {
+  from {
+    background-position: -200vw 0;
+  }
+  to {
+    background-position: 200vw 0;
+  }
+}
+/* เนื้อหาจริงค่อย ๆ ปรากฏแทน skeleton แทนการสลับทันที */
+.row:not(.row-skel),
+.card:not(.card-skel) {
+  animation: content-in 0.24s ease-out;
+}
+@keyframes content-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel,
+  .progress,
+  .row:not(.row-skel),
+  .card:not(.card-skel) {
+    animation: none;
+  }
+  .skel {
+    background-image: none;
+  }
 }
 
 /* ===== Panel / toolbar ===== */
@@ -2084,8 +2165,14 @@ button.status:hover:not(:disabled) {
     background: var(--canvas);
     color: var(--subtle);
   }
-  .card-skel {
-    height: 104px;
+  .card-skel .top .skel-line:last-child {
+    margin-left: auto;
+  }
+  .card-skel .meta {
+    gap: 6px 8px;
+  }
+  .card-skel .meta .skel-line:last-child {
+    margin-left: 4px;
   }
   .m-panel {
     flex-direction: column;
@@ -3181,4 +3268,39 @@ input[type='search']::-webkit-search-decoration {
   .slot {
     height: 40px;
   }
+}
+
+/* skeleton ของปุ่มลอย "เพิ่มนัด" บนมือถือ ตอนโหลดครั้งแรก (ขนาด/ตำแหน่งเท่าปุ่มจริง) */
+.skel.fab-skel {
+  display: none;
+}
+@media (max-width: 767px) {
+  .skel.fab-skel {
+    display: block;
+    position: fixed;
+    right: 16px;
+    bottom: 28px;
+    z-index: 30;
+    width: 110px;
+    height: 48px;
+  }
+}
+
+/* กล่องสรุปตอนโหลดครั้งแรก: ทั้งกล่องเป็นแท่ง skeleton ขนาดเท่ากล่องจริง (ซ่อนเนื้อในไว้เพื่อคงความสูง) */
+.summary-card.skel.is-skel {
+  display: flex;
+  border-color: transparent;
+  border-radius: 18px;
+}
+.summary-card.is-skel > * {
+  visibility: hidden;
+}
+
+/* เมนูที่เลือกอยู่ตอนโหลดครั้งแรก: ทั้งแท่งเป็น skeleton สีอ่อน แทนแท่งดำ */
+.nav-item.skel.is-skel {
+  display: flex;
+  border-radius: 999px;
+}
+.nav-item.is-skel > * {
+  visibility: hidden;
 }

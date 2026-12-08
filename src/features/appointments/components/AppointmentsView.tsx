@@ -12,7 +12,15 @@ import { bangkokTime, shiftDate, weekday } from '@/features/appointments/domain/
 import { STATUS_LABEL, STATUSES } from '@/features/appointments/domain/types';
 import type { Clinic } from '@/features/appointments/hooks/useClinic';
 import { AppointmentCard, AppointmentRow } from './AppointmentItems';
-import { EmptyState, ErrorState, SkeletonCards, SkeletonRows } from './States';
+import { StatusIcon } from './StatusIcon';
+import {
+  EmptyState,
+  ErrorState,
+  SkeletonCards,
+  SummaryCardSkeleton,
+  SkeletonRows,
+  SkeletonText,
+} from './States';
 
 const SUMMARY: { key: StatusFilter; label: string; bar?: string }[] = [
   { key: 'all', label: 'นัดทั้งหมด' },
@@ -32,6 +40,8 @@ interface Props {
   today: string;
   now: number;
   date: string;
+  /** false = ยังไม่รู้วันเริ่มต้น (กำลังโหลดครั้งแรก) แสดง skeleton แทนวันที่ */
+  dateKnown: boolean;
   query: string;
   status: StatusFilter;
   setDate: (d: string) => void;
@@ -168,6 +178,7 @@ export function AppointmentsView(p: Props) {
       >
         {filterLabel(k)}
         {ready && <span className="seg-count">{counts[k]}</span>}
+        {loading && <SkeletonText width={8} height={10} />}
       </button>
     ));
 
@@ -180,34 +191,42 @@ export function AppointmentsView(p: Props) {
 
       {/* ================= DESKTOP / TABLET ================= */}
       <section className="summary d-only" aria-label="สรุปนัดของวัน">
-        {SUMMARY.map((s, i) => {
+        {SUMMARY.map((s) => {
           const active = status === s.key;
           return (
             <button
               key={s.key}
               type="button"
-              className={`summary-card${active ? ' is-dark' : ''}`}
+              className={
+                !ready && !failed
+                  ? 'summary-card skel is-skel'
+                  : `summary-card${active ? ' is-dark' : ''}`
+              }
               aria-pressed={active}
               onClick={() => setStatus(s.key)}
               disabled={!ready}
             >
-              <span className="summary-head">
-                <span className="summary-no">{String(i + 1).padStart(2, '0')}</span>
-                <span className="summary-label">{s.label}</span>
-              </span>
-              {ready ? (
-                <span className="summary-value">
-                  <span className="summary-count">{dayCounts[s.key]}</span>
-                  <span className="summary-unit">นัด</span>
-                </span>
-              ) : failed ? (
-                <span className="summary-value">
-                  <span className="summary-count">–</span>
-                </span>
+              {!ready && !failed ? (
+                <SummaryCardSkeleton labelWidth={s.label.length * 7} bar={Boolean(s.bar)} />
               ) : (
-                <span className="skel summary-skel" />
+                <>
+                  <span className="summary-head">
+                    <StatusIcon status={s.key} />
+                    <span className="summary-label">{s.label}</span>
+                  </span>
+                  {ready ? (
+                    <span className="summary-value">
+                      <span className="summary-count">{dayCounts[s.key]}</span>
+                      <span className="summary-unit">นัด</span>
+                    </span>
+                  ) : failed ? (
+                    <span className="summary-value">
+                      <span className="summary-count">–</span>
+                    </span>
+                  ) : null}
+                  {s.bar && <span className="summary-bar" style={{ background: s.bar }} />}
+                </>
               )}
-              {s.bar && <span className="summary-bar" style={{ background: s.bar }} />}
             </button>
           );
         })}
@@ -227,7 +246,7 @@ export function AppointmentsView(p: Props) {
             onClick={(e) => p.onOpenCalendar(e.currentTarget.getBoundingClientRect())}
           >
             <Icon name="calendar" />
-            {formatDateShort(date)}
+            {p.dateKnown ? formatDateShort(date) : <SkeletonText width={92} height={12} />}
             <Icon name="down" className="chev" />
           </button>
           <div className="segment" role="radiogroup" aria-label="กรองตามสถานะ">
@@ -309,20 +328,33 @@ export function AppointmentsView(p: Props) {
 
       {/* ================= MOBILE ================= */}
       <nav className="m-only week" aria-label="เลือกวันในสัปดาห์">
-        {week.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className={`week-day${d === date ? ' is-selected' : ''}${busy.has(d) ? ' has-appt' : ''}${d < p.today ? ' is-past' : ''}`}
-            aria-pressed={d === date}
-            aria-label={`${formatDateLong(d)}${busy.has(d) ? ' มีนัด' : ''}`}
-            onClick={() => setDate(d)}
-          >
-            <span className="wd">{weekdayShort(weekday(d))}</span>
-            <span className="d">{Number(d.slice(8))}</span>
-            <span className="cal-dot" />
-          </button>
-        ))}
+        {!p.dateKnown &&
+          week.map((d) => (
+            <span key={d} className="week-day week-day-skel" aria-hidden="true">
+              <span className="wd">
+                <SkeletonText width={14} height={9} />
+              </span>
+              <span className="d">
+                <SkeletonText width={20} height={16} />
+              </span>
+              <span className="cal-dot" />
+            </span>
+          ))}
+        {p.dateKnown &&
+          week.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`week-day${d === date ? ' is-selected' : ''}${busy.has(d) ? ' has-appt' : ''}${d < p.today ? ' is-past' : ''}`}
+              aria-pressed={d === date}
+              aria-label={`${formatDateLong(d)}${busy.has(d) ? ' มีนัด' : ''}`}
+              onClick={() => setDate(d)}
+            >
+              <span className="wd">{weekdayShort(weekday(d))}</span>
+              <span className="d">{Number(d.slice(8))}</span>
+              <span className="cal-dot" />
+            </button>
+          ))}
       </nav>
       <div className="m-only filter-row">
         {searchBox('ค้นหาชื่อหรือเบอร์โทร')}

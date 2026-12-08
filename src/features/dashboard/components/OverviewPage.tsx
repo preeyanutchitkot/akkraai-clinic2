@@ -9,10 +9,11 @@ import { doctorInitial, formatDateLong, weekdayShort } from '@/features/appointm
 import { bookedMinutes, CLINIC_MINUTES } from '@/features/appointments/domain/insights';
 import { CLINIC_CLOSE, CLINIC_OPEN, shiftDate, weekday } from '@/features/appointments/domain/time';
 import { Icon } from '@/components/ui/icons';
+import { StatusIcon } from '@/features/appointments/components/StatusIcon';
 import { DateSwitcher, PanelHead, MiniEmpty, ApptLine } from './shared';
 import type { PageProps } from '../types';
 
-const OVERVIEW_CARDS: { key: StatusFilter; label: string; bar?: string }[] = [
+export const OVERVIEW_CARDS: { key: StatusFilter; label: string; bar?: string }[] = [
   { key: 'all', label: 'นัดทั้งหมด' },
   { key: 'pending', label: 'รอยืนยัน', bar: 'var(--accent)' },
   { key: 'confirmed', label: 'ยืนยันแล้ว', bar: 'var(--ink)' },
@@ -56,7 +57,7 @@ export function OverviewPage(p: PageProps) {
             aria-label={`${s.label} ${counts[s.key]} นัด — ดูในตารางนัด`}
           >
             <span className="summary-head">
-              <span className="summary-no">{String(i + 1).padStart(2, '0')}</span>
+              <StatusIcon status={s.key} />
               <span className="summary-label">{s.label}</span>
             </span>
             <span className="summary-value">

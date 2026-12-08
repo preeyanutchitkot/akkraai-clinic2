@@ -31,6 +31,42 @@ export function LogoMark({ size = 32 }: { size?: number }) {
   );
 }
 
+/** แท่ง skeleton ในเมนู (ใช้ class .skel เดียวกับทั้งเว็บ) */
+function Sk({ w, h, r, block }: { w: number; h: number; r?: number; block?: boolean }) {
+  return (
+    <span
+      className={`skel ${block ? '' : 'skel-text skel-inline'}`}
+      style={{
+        width: w,
+        height: h,
+        borderRadius: r,
+        flexShrink: 0,
+        display: block ? 'block' : undefined,
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** ความยาวแท่งข้อความของแต่ละเมนูตอนโหลด ให้ใกล้ความยาวชื่อจริง */
+const NAV_SKEL_W = [52, 60, 44, 40, 60, 40];
+
+function LogoSkeleton() {
+  return (
+    <div className="logo" aria-label="AKKRA Clinic" role="img">
+      <span className="logo-mark skel" style={{ width: 32, height: 32, borderRadius: 8 }} />
+      <span className="logo-text">
+        <span className="logo-word">
+          <Sk w={104} h={18} />
+        </span>
+        <span className="logo-sub">
+          <Sk w={58} h={8} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`logo${compact ? ' is-compact' : ''}`} aria-label="AKKRA Clinic" role="img">
@@ -49,6 +85,10 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 interface Props {
   tab: Tab;
   count: number | null;
+  /** กำลังโหลดจำนวนนัด: แสดง skeleton แทนตัวเลข */
+  countLoading?: boolean;
+  /** โหลดข้อมูลครั้งแรก: แสดงเมนูเป็น skeleton (ปุ่มยังกดเปลี่ยนหน้าได้) */
+  loading?: boolean;
   collapsed: boolean;
   /** desktop: ย่อ/ขยาย sidebar · tablet/มือถือ: ปิดเมนูที่เลื่อนออกมา */
   onToggle: () => void;
@@ -56,11 +96,24 @@ interface Props {
   onTab: (tab: Tab) => void;
 }
 
-export function Sidebar({ tab, count, collapsed, onToggle, onClose, onTab }: Props) {
+export function Sidebar({
+  tab,
+  count,
+  countLoading,
+  loading = false,
+  collapsed,
+  onToggle,
+  onClose,
+  onTab,
+}: Props) {
   return (
-    <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`} aria-label="เมนูหลัก">
+    <aside
+      className={`sidebar${collapsed ? ' is-collapsed' : ''}`}
+      aria-label="เมนูหลัก"
+      aria-busy={loading || undefined}
+    >
       <div className="sidebar-head">
-        <Logo />
+        {loading ? <LogoSkeleton /> : <Logo />}
         <button
           type="button"
           className="collapse-btn d-wide"
@@ -81,7 +134,7 @@ export function Sidebar({ tab, count, collapsed, onToggle, onClose, onTab }: Pro
         </button>
       </div>
       <nav className="nav" role="tablist" aria-orientation="vertical" aria-label="หน้า">
-        {NAV.map((item) => {
+        {NAV.map((item, i) => {
           const active = item.id === tab;
           return (
             <button
@@ -90,12 +143,29 @@ export function Sidebar({ tab, count, collapsed, onToggle, onClose, onTab }: Pro
               role="tab"
               aria-selected={active}
               aria-controls="main-panel"
-              className={`nav-item${active ? ' is-active' : ''}`}
+              className={`nav-item${active ? (loading ? ' skel is-skel' : ' is-active') : ''}`}
               title={collapsed ? item.label : undefined}
+              aria-label={loading ? item.label : undefined}
               onClick={() => onTab(item.id)}
             >
-              <Icon name={item.icon} size={18} />
-              <span className="nav-label">{item.label}</span>
+              {loading ? (
+                <>
+                  <Sk w={18} h={18} r={6} block />
+                  <span className="nav-label">
+                    <Sk w={NAV_SKEL_W[i % NAV_SKEL_W.length]} h={12} />
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Icon name={item.icon} size={18} />
+                  <span className="nav-label">{item.label}</span>
+                </>
+              )}
+              {item.id === 'appointments' && count === null && countLoading && (
+                <span className="nav-badge" aria-hidden="true">
+                  <span className="skel skel-text skel-inline" style={{ width: 8, height: 10 }} />
+                </span>
+              )}
               {item.id === 'appointments' && count !== null && (
                 <span className="nav-badge">{count}</span>
               )}
@@ -103,20 +173,49 @@ export function Sidebar({ tab, count, collapsed, onToggle, onClose, onTab }: Pro
           );
         })}
       </nav>
-      <div className="clinic-hours">
-        <p className="label">เวลาเปิดคลินิก</p>
-        <p className="hours">
-          {CLINIC_OPEN} – {CLINIC_CLOSE}
-        </p>
-        <p className="hint">นัดต้องจบไม่เกิน {CLINIC_CLOSE} น.</p>
-      </div>
-      <div className="user" title={collapsed ? 'เคาน์เตอร์ 1 · ฝ่ายต้อนรับ' : undefined}>
-        <span className="avatar avatar-32">ค</span>
-        <div className="user-text">
-          <p className="user-name">เคาน์เตอร์ 1</p>
-          <p className="user-role">ฝ่ายต้อนรับ</p>
-        </div>
-      </div>
+      {loading ? (
+        <>
+          <div className="clinic-hours" aria-hidden="true">
+            <p className="label">
+              <Sk w={72} h={10} />
+            </p>
+            <p className="hours">
+              <Sk w={112} h={18} />
+            </p>
+            <p className="hint">
+              <Sk w={128} h={10} />
+            </p>
+          </div>
+          <div className="user" aria-hidden="true">
+            <span className="skel skel-round" style={{ width: 32, height: 32, flexShrink: 0 }} />
+            <div className="user-text">
+              <p className="user-name">
+                <Sk w={72} h={12} />
+              </p>
+              <p className="user-role">
+                <Sk w={52} h={10} />
+              </p>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="clinic-hours">
+            <p className="label">เวลาเปิดคลินิก</p>
+            <p className="hours">
+              {CLINIC_OPEN} – {CLINIC_CLOSE}
+            </p>
+            <p className="hint">นัดต้องจบไม่เกิน {CLINIC_CLOSE} น.</p>
+          </div>
+          <div className="user" title={collapsed ? 'เคาน์เตอร์ 1 · ฝ่ายต้อนรับ' : undefined}>
+            <span className="avatar avatar-32">ค</span>
+            <div className="user-text">
+              <p className="user-name">เคาน์เตอร์ 1</p>
+              <p className="user-role">ฝ่ายต้อนรับ</p>
+            </div>
+          </div>
+        </>
+      )}
     </aside>
   );
 }

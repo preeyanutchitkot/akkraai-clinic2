@@ -4,6 +4,7 @@ import { bangkokDate, bangkokTime } from '@/features/appointments/domain/time';
 import type { Appointment, Treatment } from '@/features/appointments/domain/types';
 import type { LoadState } from '@/features/appointments/hooks/useClinic';
 import type { GoOptions } from '@/features/dashboard/types';
+import { SkeletonText } from './States';
 
 interface BellProps {
   pendingCount: number;
@@ -42,10 +43,37 @@ export function NotifyPanel({ state, pending, treatments, onGo }: PanelProps) {
     <div className="notify" role="dialog" aria-label="การแจ้งเตือน">
       <div className="notify-head">
         <p className="notify-title">การแจ้งเตือน</p>
-        <span className="notify-sub">นัดที่ยังรอยืนยัน {pending.length} นัด</span>
+        <span className="notify-sub">
+          {ready ? (
+            `นัดที่ยังรอยืนยัน ${pending.length} นัด`
+          ) : state.kind === 'loading' ? (
+            <SkeletonText width={120} height={10} />
+          ) : (
+            '—'
+          )}
+        </span>
       </div>
-      {!ready ? (
-        <p className="notify-empty">{state.kind === 'error' ? 'โหลดข้อมูลไม่สำเร็จ' : 'กำลังโหลด...'}</p>
+      {state.kind === 'loading' ? (
+        <div className="notify-list" aria-busy="true">
+          <span className="sr-only" role="status">
+            กำลังโหลดการแจ้งเตือน
+          </span>
+          {[96, 120, 84].map((w) => (
+            <span key={w} className="notify-item" aria-hidden="true">
+              <i className="dot dot-accent" />
+              <span className="opt-text">
+                <span className="menu-opt-label">
+                  <SkeletonText width={w} height={12} />
+                </span>
+                <span className="menu-opt-hint">
+                  <SkeletonText width={w + 40} height={10} />
+                </span>
+              </span>
+            </span>
+          ))}
+        </div>
+      ) : !ready ? (
+        <p className="notify-empty">โหลดข้อมูลไม่สำเร็จ</p>
       ) : pending.length === 0 ? (
         <p className="notify-empty">ไม่มีนัดที่รอยืนยัน ทุกนัดได้รับการยืนยันแล้ว</p>
       ) : (
