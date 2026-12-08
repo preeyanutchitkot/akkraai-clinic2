@@ -11,7 +11,10 @@ import type { PageProps } from '../types';
 
 export function CustomersPage(p: PageProps) {
   const [query, setQuery] = useState('');
-  const customers = useMemo(() => summarizeCustomers(p.data.appointments), [p.data.appointments]);
+  const customers = useMemo(
+    () => summarizeCustomers(p.data.appointments, p.now),
+    [p.data.appointments, p.now],
+  );
   const shown = customers.filter((c) => c.history.some((a) => matchesQuery(a, query)));
   const treatmentName = (id?: string) => p.data.treatments.find((t) => t.id === id)?.name ?? '';
 
@@ -136,5 +139,3 @@ export function CustomersPage(p: PageProps) {
     </section>
   );
 }
-
-// ---------- แพทย์ ----------

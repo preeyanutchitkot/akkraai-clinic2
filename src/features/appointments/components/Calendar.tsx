@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatMonth, weekdayShort } from '@/features/appointments/domain/format';
 import { shiftDate, weekday } from '@/features/appointments/domain/time';
 import { Icon } from '@/components/ui/icons';
@@ -9,6 +9,8 @@ interface Props {
   today: string;
   busy: Set<string>;
   onSelect: (date: string) => void;
+  /** ปิดปฏิทินเมื่อกด Esc (ใช้เมื่อเปิดแบบ inline ในฟอร์ม เพื่อไม่ให้ปิดทั้ง drawer) */
+  onClose?: () => void;
   /** แบบพื้นเทาไม่มีเงา (ใช้ใน bottom sheet บนมือถือ) */
   flat?: boolean;
   className?: string;
@@ -32,11 +34,23 @@ function monthMatrix(year: number, month: number): string[][] {
   return weeks;
 }
 
-export function Calendar({ value, today, busy, onSelect, flat, className }: Props) {
+export function Calendar({ value, today, busy, onSelect, onClose, flat, className }: Props) {
   const [view, setView] = useState(() => ({
     y: Number(value.slice(0, 4)),
     m: Number(value.slice(5, 7)),
   }));
+
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
   const label = formatMonth(view.y, view.m);
   const move = (delta: number) =>
     setView(({ y, m }) => {

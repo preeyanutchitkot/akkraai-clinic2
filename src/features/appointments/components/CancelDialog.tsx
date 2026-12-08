@@ -61,6 +61,22 @@ export function CancelDialog({
     </div>
   );
 
+  const reasonField = (
+    <label className="field" style={{ width: '100%' }}>
+      <span className="field-label">
+        เหตุผลที่ยกเลิก<span className="opt">{'  (ไม่บังคับ)'}</span>
+      </span>
+      <span className="input">
+        <input
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="เช่น ลูกค้าขอเลื่อนนัด"
+          maxLength={120}
+        />
+      </span>
+    </label>
+  );
+
   if (mobile) {
     return (
       <Sheet onClose={onClose} label={title}>
@@ -72,13 +88,14 @@ export function CancelDialog({
           <p className="modal-desc">ช่วงเวลานี้จะว่างให้จองใหม่ได้ทันที</p>
         </div>
         {summary}
+        {reasonField}
         {errorBox}
         <button
           type="button"
           className="btn btn-danger btn-block"
           aria-busy={busy}
           disabled={busy}
-          onClick={() => onConfirm('')}
+          onClick={() => onConfirm(reason)}
         >
           {busy ? 'กำลังยกเลิก…' : 'ยืนยันยกเลิกนัด'}
         </button>
@@ -89,25 +106,27 @@ export function CancelDialog({
     );
   }
   return (
-    <DesktopModal {...{ title, summary, errorBox, reason, setReason, busy, onConfirm, onClose }} />
+    <DesktopModal
+      {...{ title, summary, reasonField, errorBox, reason, busy, onConfirm, onClose }}
+    />
   );
 }
 
 function DesktopModal({
   title,
   summary,
+  reasonField,
   errorBox,
   reason,
-  setReason,
   busy,
   onConfirm,
   onClose,
 }: {
   title: string;
   summary: React.ReactNode;
+  reasonField: React.ReactNode;
   errorBox: React.ReactNode;
   reason: string;
-  setReason: (v: string) => void;
   busy: boolean;
   onConfirm: (reason: string) => void;
   onClose: () => void;
@@ -126,19 +145,7 @@ function DesktopModal({
             <p className="modal-desc">ช่วงเวลานี้จะว่างให้จองใหม่ได้ทันที และไม่นับเป็นนัดทับกันอีก</p>
           </div>
           {summary}
-          <label className="field" style={{ width: '100%' }}>
-            <span className="field-label">
-              เหตุผลที่ยกเลิก<span className="opt">{'  (ไม่บังคับ)'}</span>
-            </span>
-            <span className="input">
-              <input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="เช่น ลูกค้าขอเลื่อนนัด"
-                maxLength={120}
-              />
-            </span>
-          </label>
+          {reasonField}
           {errorBox}
           <div className="modal-actions">
             <button type="button" className="btn btn-outline" onClick={onClose}>

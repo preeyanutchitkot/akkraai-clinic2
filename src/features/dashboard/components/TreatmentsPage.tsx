@@ -67,5 +67,3 @@ export function TreatmentsPage(p: PageProps) {
     </div>
   );
 }
-
-// ---------- ตั้งค่า ----------

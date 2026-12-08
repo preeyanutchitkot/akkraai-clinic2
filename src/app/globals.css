@@ -2274,11 +2274,11 @@ button.status:hover:not(:disabled) {
     font-size: 14.5px;
   }
   .sheet .modal-icon {
-    align-self: flex-start;
+    align-self: center;
   }
   .sheet .modal-title,
   .sheet .modal-desc {
-    text-align: left;
+    text-align: center;
   }
 
   /* Full-screen form */

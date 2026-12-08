@@ -1,21 +1,50 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 
-/** ปิดด้วย Esc + โฟกัสเข้าไปในกล่องเมื่อเปิด (ช่วยเรื่องคีย์บอร์ด/สกรีนรีดเดอร์) */
-export function useDismiss(onClose: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
+const FOCUSABLE =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** ปิดด้วย Esc + ดัก Tab ให้อยู่ในกล่อง + คืนโฟกัสกลับปุ่มเดิมเมื่อปิด */
+export function useDismiss<T extends HTMLElement = HTMLDivElement>(onClose: () => void) {
+  const ref = useRef<T>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = ref.current.querySelectorAll<HTMLElement>(FOCUSABLE);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    const first = ref.current?.querySelector<HTMLElement>(
-      'button:not(:disabled), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
+    const first = ref.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus({ preventScroll: true });
-    return () => document.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previousFocus && document.contains(previousFocus)) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
   }, []);
+
   return ref;
 }
 

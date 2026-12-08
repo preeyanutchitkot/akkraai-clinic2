@@ -173,5 +173,3 @@ export function OverviewPage(p: PageProps) {
     </>
   );
 }
-
-// ---------- ลูกค้า ----------

@@ -72,5 +72,3 @@ export function DoctorsPage(p: PageProps) {
     </>
   );
 }
-
-// ---------- ทรีตเมนต์ ----------

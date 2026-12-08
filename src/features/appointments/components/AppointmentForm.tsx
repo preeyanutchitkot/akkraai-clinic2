@@ -1,17 +1,11 @@
 'use client';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   doctorInitial,
   formatDateCompact,
   formatDateShort,
 } from '@/features/appointments/domain/format';
-import {
-  CLINIC_CLOSE,
-  fromMinutes,
-  shiftDate,
-  toMinutes,
-} from '@/features/appointments/domain/time';
-import { getTimeSlots } from '@/features/appointments/domain/time-slots';
+import { shiftDate } from '@/features/appointments/domain/time';
 import type {
   Appointment,
   AppointmentDraft,
@@ -19,17 +13,13 @@ import type {
   Treatment,
 } from '@/features/appointments/domain/types';
 import {
-  PHONE_PATTERN,
-  validateDraft,
-  type DraftErrors,
-  type DraftField,
-} from '@/features/appointments/domain/validation';
-import { ApiError } from '@/features/appointments/api/clinic-api';
+  useAppointmentForm,
+  type AppointmentFormPreset,
+} from '@/features/appointments/hooks/useAppointmentForm';
 import { Calendar } from './Calendar';
 import { Icon } from '@/components/ui/icons';
 import { TimePicker } from './TimePicker';
 import { useDismiss } from '@/components/ui/Overlay';
-import { useNow } from '@/hooks/useNow';
 
 interface Props {
   doctors: Doctor[];
@@ -40,19 +30,10 @@ interface Props {
   busyDates: Set<string>;
   mobile: boolean;
   /** ค่าที่กรอกไว้ให้ก่อน เช่น เปิดฟอร์มจากหน้าลูกค้า/แพทย์/ทรีตเมนต์ */
-  preset?: Partial<Pick<AppointmentDraft, 'customerName' | 'phone' | 'treatmentId' | 'doctorId'>>;
+  preset?: AppointmentFormPreset;
   onSubmit: (draft: AppointmentDraft) => Promise<void>;
   onClose: () => void;
 }
-
-const FIELD_ORDER: DraftField[] = [
-  'customerName',
-  'phone',
-  'treatmentId',
-  'doctorId',
-  'date',
-  'time',
-];
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -77,86 +58,39 @@ export function AppointmentForm(props: Props) {
     onSubmit,
     onClose,
   } = props;
-  const [draft, setDraft] = useState<AppointmentDraft>({
-    customerName: preset?.customerName ?? '',
-    phone: preset?.phone ?? '',
-    treatmentId: preset?.treatmentId ?? '',
-    doctorId: preset?.doctorId ?? '',
-    date: initialDate < today ? today : initialDate,
-    time: '',
-    note: '',
+  const {
+    draft,
+    set,
+    slots,
+    dayIsOver,
+    errors,
+    errorCount,
+    saveError,
+    saving,
+    treatment,
+    endLabel,
+    scheduleError,
+    pastClosing,
+    phoneOk,
+    submit,
+  } = useAppointmentForm({
+    doctors,
+    treatments,
+    appointments,
+    initialDate,
+    today,
+    preset,
+    onSubmit,
   });
-  // ตรวจทันทีหลังกดบันทึกครั้งแรก (ก่อนหน้านั้นไม่ขึ้นแดงใส่ช่องที่ยังไม่ได้กรอก)
-  const [submitted, setSubmitted] = useState(false);
-  const [serverErrors, setServerErrors] = useState<DraftErrors>({});
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [timeOpen, setTimeOpen] = useState(false);
+  const closeCalendar = useCallback(() => {
+    setCalendarOpen(false);
+    document.getElementById('f-date')?.focus();
+  }, []);
   const closeTime = useCallback(() => setTimeOpen(false), []);
-  const ref = useDismiss(onClose);
-  // กันกดบันทึกซ้ำเร็ว ๆ ก่อน React render รอบใหม่ (ref เปลี่ยนทันที แต่ state ยังไม่ทัน)
-  const savingLock = useRef(false);
-
-  // ตัวเลือกเวลา: ซ่อนช่องที่เลยเวลาแล้ว ส่วนช่องที่แพทย์ไม่ว่าง/เกินเวลาปิดยังเลือกได้ เพื่อให้ขึ้นข้อความบอกเหตุผล
-  const now = useNow();
-  const slots = useMemo(
-    () => getTimeSlots(draft, { doctors, treatments, appointments }, now),
-    [draft, doctors, treatments, appointments, now],
-  );
-  const dayIsOver = slots.length > 0 && slots.every((s) => s.past);
-
-  const liveErrors = useMemo(
-    () => validateDraft(draft, { doctors, treatments, appointments }),
-    [draft, doctors, treatments, appointments],
-  );
-  const errors: DraftErrors = submitted ? { ...serverErrors, ...liveErrors } : {};
-  const errorCount = FIELD_ORDER.filter((f) => errors[f]).length;
-
-  const set = <K extends keyof AppointmentDraft>(key: K, value: AppointmentDraft[K]) => {
-    setDraft((d) => ({ ...d, [key]: value }));
-    setServerErrors({});
-    setSaveError(null);
-  };
-
-  const treatment = treatments.find((t) => t.id === draft.treatmentId);
-  const endLabel =
-    treatment && draft.time ? fromMinutes(toMinutes(draft.time) + treatment.durationMin) : null;
-  const scheduleError = errors.date ?? errors.time;
-  // กล่องเวลาสิ้นสุดเป็นสีแดงเมื่อนัดจะจบเกินเวลาปิด (ตามเฟรม Mobile / 05 ใน Figma)
-  const pastClosing = Boolean(
-    treatment &&
-    draft.time &&
-    toMinutes(draft.time) + treatment.durationMin > toMinutes(CLINIC_CLOSE),
-  );
-  const phoneOk = PHONE_PATTERN.test(draft.phone);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitted(true);
-    if (Object.keys(liveErrors).length > 0) {
-      const first = FIELD_ORDER.find((f) => liveErrors[f]);
-      document.getElementById(`f-${first}`)?.focus();
-      return;
-    }
-    if (savingLock.current) return;
-    savingLock.current = true;
-    setSaving(true);
-    try {
-      await onSubmit(draft);
-    } catch (err) {
-      if (err instanceof ApiError && err.fields && Object.keys(err.fields).length) {
-        setServerErrors(err.fields as DraftErrors);
-      } else {
-        setSaveError(
-          err instanceof Error ? `${err.message} — ข้อมูลในฟอร์มยังอยู่ ลองบันทึกอีกครั้ง` : 'บันทึกไม่สำเร็จ',
-        );
-      }
-    } finally {
-      savingLock.current = false;
-      setSaving(false);
-    }
-  }
+  const ref = useDismiss<HTMLFormElement>(onClose);
 
   return (
     <>
@@ -168,7 +102,7 @@ export function AppointmentForm(props: Props) {
         aria-labelledby="form-title"
         onSubmit={submit}
         noValidate
-        ref={ref as never}
+        ref={ref}
       >
         <div className="drawer-body">
           {mobile && (
@@ -330,6 +264,7 @@ export function AppointmentForm(props: Props) {
                     set('date', d);
                     setCalendarOpen(false);
                   }}
+                  onClose={closeCalendar}
                 />
               )}
             </div>
